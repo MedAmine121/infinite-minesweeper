@@ -94,10 +94,12 @@ export class Board {
         return Array.from({ length: maxCol - minCol + 1 }, (_, index) => minCol + index);
     }
 
-    static unlockGrid(grid: Grid): void {
+    static unlockGrid(grid: Grid, allGrids: Record<number, Record<number, Grid>> = Board.grids): void {
         grid.unlocked = true;
-        this.createAdjacentGrids(grid);
-        grid.calculateAdjacentMines(this.grids);
+        if (allGrids === Board.grids) {
+            this.createAdjacentGrids(grid);
+        }
+        grid.calculateAdjacentMines(allGrids);
     }
     static createAdjacentGrids(grid: Grid): void {
         for (let dRow = -1; dRow <= 1; dRow++) {
