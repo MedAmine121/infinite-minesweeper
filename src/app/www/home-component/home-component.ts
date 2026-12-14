@@ -139,14 +139,15 @@ export class HomeComponent implements OnInit {
     }
 
     const result = grid.revealCell(cellRow, cellCol, Board.grids);
+    if (result.revealedCells > 0) {
+      this.score += result.revealedCells * 10;
+    }
     if (result.exploded) {
       HomeComponent.lives -= 1;
       if (HomeComponent.lives <= 0) {
         grid.revealAllMines();
         HomeComponent.gameOver = true;
       }
-    } else if (result.revealedCells > 0) {
-      this.score += result.revealedCells * 10;
     }
 
     this.syncRenderedGrids();

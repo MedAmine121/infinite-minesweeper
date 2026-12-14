@@ -1,4 +1,3 @@
-import { HomeComponent } from '../www/home-component/home-component';
 import { Board } from './board.model';
 import { Cell } from './cell.model';
 import type { NeighborGridCells } from './neighboring-grid-cell.model';
@@ -88,10 +87,10 @@ export class Grid {
 
     for (let r = Math.max(0, row - 1); r <= Math.min(this.rows - 1, row + 1); r += 1) {
       for (let c = Math.max(0, col - 1); c <= Math.min(this.cols - 1, col + 1); c += 1) {
-        if (this.board[r][c].isFlagged) {
-          count += 1;
+        if (r === row && c === col) {
+          continue;
         }
-        if (this.board[r][c].isMine && this.board[r][c].isRevealed) {
+        if (this.board[r][c].isFlagged || (this.board[r][c].isMine && this.board[r][c].isRevealed)) {
           count += 1;
         }
       }
@@ -99,7 +98,8 @@ export class Grid {
 
     for (const { gridRow, gridCol, cells } of this.getNeighboringGridCells(row, col, allGrids)) {
       for (const { cellRow, cellCol } of cells) {
-        if (allGrids[gridRow]?.[gridCol]?.getCell(cellRow, cellCol)?.isFlagged) {
+        const neighborCell = allGrids[gridRow]?.[gridCol]?.getCell(cellRow, cellCol);
+        if (neighborCell && (neighborCell.isFlagged || (neighborCell.isMine && neighborCell.isRevealed))) {
           count += 1;
         }
       }
@@ -253,10 +253,11 @@ export class Grid {
 
     if (cell.isRevealed) {
       if (cell.adjacentMines > 0 && this.countAdjacentFlagsAndExplodedMines(row, col, allGrids) === cell.adjacentMines) {
+        const chordResult = this.revealAdjacentHiddenCells(row, col, allGrids);
         return {
           action: 'chord',
-          exploded: false,
-          revealedCells: this.revealAdjacentHiddenCells(row, col, allGrids).revealedCells,
+          exploded: chordResult.exploded,
+          revealedCells: chordResult.revealedCells,
         };
       }
 
@@ -299,16 +300,19 @@ export class Grid {
 
       if (targetCell.isMine) {
         targetCell.isRevealed = true;
-        HomeComponent.lives -= 1;
-        if (HomeComponent.lives <= 0) {
-          grid.revealAllMines();
-          HomeComponent.gameOver = true;
-        }
         return true;
       }
 
-      targetCell.isRevealed = true;
-      revealedCount += 1;
+      if (!grid.unlocked) {
+        Board.unlockGrid(grid, allGrids);
+      }
+
+      if (targetCell.adjacentMines === 0) {
+        revealedCount += grid.revealArea(targetRow, targetCol, allGrids);
+      } else {
+        targetCell.isRevealed = true;
+        revealedCount += 1;
+      }
       return false;
     };
 
@@ -351,12 +355,13 @@ export class Grid {
         continue;
       }
       visited.add(visitKey);
-      if(!currentGrid.unlocked){
-        Board.unlockGrid(currentGrid);
-      }
       const cell = currentGrid.getCell(currentRow, currentCol);
       if (!cell || cell.isRevealed || cell.isMine || cell.isFlagged) {
         continue;
+      }
+
+      if (!currentGrid.unlocked) {
+        Board.unlockGrid(currentGrid, allGrids);
       }
 
       cell.isRevealed = true;
@@ -369,6 +374,9 @@ export class Grid {
       // Add neighboring cells from the same grid
       for (let r = Math.max(0, currentRow - 1); r <= Math.min(currentGrid.rows - 1, currentRow + 1); r += 1) {
         for (let c = Math.max(0, currentCol - 1); c <= Math.min(currentGrid.cols - 1, currentCol + 1); c += 1) {
+          if (r === currentRow && c === currentCol) {
+            continue;
+          }
           const neighborCell = currentGrid.getCell(r, c);
           if (neighborCell && !neighborCell.isRevealed && !neighborCell.isFlagged) {
             stack.push([r, c, currentGrid]);
